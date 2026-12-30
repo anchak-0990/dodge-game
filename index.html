@@ -63,6 +63,95 @@ border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(10,16,4
 font-size:20px;line-height:1;box-shadow:0 0 12px rgba(0,220,255,.35)}
 .shard{position:absolute;pointer-events:none;z-index:6;font-size:18px;animation:burst .55s ease-out forwards}
 @keyframes burst{to{transform:translate(var(--dx),var(--dy)) rotate(220deg) scale(.3);opacity:0}}
+
+/* --- гардероб: скіни, блоки, фони за рекорди --- */
+#startScreen{overflow-y:auto;justify-content:flex-start;padding-top:4vh;touch-action:pan-y}
+#startScreen *{touch-action:pan-y}
+#wardrobe{margin-top:14px;background:rgba(8,10,38,.78);border:1px solid rgba(143,242,255,.45);
+border-radius:16px;padding:10px 14px 12px;max-width:min(560px,94vw);box-shadow:0 0 20px rgba(0,220,255,.25)}
+#wardrobe h2{margin:2px 0 4px;font-size:19px;text-shadow:0 0 8px rgba(0,220,255,.8)}
+#wardrobe .hint{margin:0 0 6px;font-size:13px;opacity:.9}
+.ward-row{display:flex;align-items:center;gap:8px;margin-top:7px;text-align:left}
+.ward-row .ward-label{flex:0 0 74px;font-size:14px;font-weight:bold}
+.ward-items{display:flex;gap:6px;flex-wrap:wrap}
+.ward-item{margin:0;padding:6px 8px;font-size:13px;font-weight:bold;border-radius:10px;min-width:64px;
+border:2px solid rgba(255,255,255,.35);background:rgba(20,24,64,.85);color:#fff;box-shadow:none;cursor:pointer;line-height:1.25}
+.ward-item .need{display:block;font-size:11px;font-weight:normal;opacity:.92}
+.ward-item.selected{border-color:#ffe94d;background:rgba(90,70,0,.85);box-shadow:0 0 14px rgba(255,220,60,.8)}
+.ward-item.locked{opacity:.55;filter:grayscale(.7);cursor:not-allowed}
+#wardMsg{min-height:18px;margin:7px 0 0;font-size:13px;color:#ffe94d;text-shadow:0 0 6px rgba(0,0,0,.8)}
+#unlockNotice{color:#ffe94d;font-weight:bold;text-shadow:0 0 10px rgba(255,200,0,.8)}
+.catalog{position:static;transform:none;margin-top:16px;display:inline-block}
+#gameOver .catalog{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);margin-top:0}
+/* скіни кота: ті самі розміри й хітбокс, міняються лише кольори й аксесуари */
+#player .fur{fill:var(--fur,#fff7ee)} #player .hoodie{fill:var(--hoodie,#12b8d8)}
+#player .hoodie-dark{fill:var(--hoodie-dark,#0e8fb8)} #player .eyes{fill:var(--eye,#2a1050)}
+#player .acc{display:none}
+#player[data-cat="ginger"]{--fur:#ffb066;--hoodie:#2e9e5b;--hoodie-dark:#1f7a42;
+filter:drop-shadow(0 0 14px rgba(255,150,40,.9)) drop-shadow(0 10px 10px rgba(255,90,0,.35))}
+#player[data-cat="ginger"] .acc-ginger{display:block}
+#player[data-cat="ninja"]{--fur:#33334a;--hoodie:#c81e3a;--hoodie-dark:#8f1228;--eye:#ffe94d;
+filter:drop-shadow(0 0 14px rgba(255,40,70,.85)) drop-shadow(0 10px 10px rgba(0,0,0,.6))}
+#player[data-cat="ninja"] .acc-ninja{display:block}
+#player[data-cat="gold"]{--fur:#ffd94d;--hoodie:#ff8a00;--hoodie-dark:#d96e00;
+filter:drop-shadow(0 0 18px rgba(255,210,0,.95)) drop-shadow(0 10px 12px rgba(255,150,0,.5))}
+#player[data-cat="gold"] .acc-gold{display:block}
+#player[data-cat="cosmic"]{--fur:#9a86ff;--hoodie:#1b2a8f;--hoodie-dark:#101c5e;--eye:#aef4ff;
+filter:drop-shadow(0 0 18px rgba(140,90,255,.95)) drop-shadow(0 10px 12px rgba(0,220,255,.55))}
+#player[data-cat="cosmic"] .acc-cosmic{display:block}
+/* блоки */
+#game[data-block="crystal"] .enemy{border-radius:4px;clip-path:polygon(50% 0,100% 32%,82% 100%,18% 100%,0 32%)}
+#game[data-block="crystal"] .enemy.pink{background:linear-gradient(150deg,#ffd6ff,#c44dff 45%,#5e17b8);border-color:#e3a6ff;box-shadow:0 0 24px #b44dff,inset 0 0 16px rgba(255,255,255,.7)}
+#game[data-block="crystal"] .enemy.cyan{background:linear-gradient(150deg,#d8fff4,#2ee6b8 45%,#047a6e);border-color:#9ffce4;box-shadow:0 0 24px #17e6b0,inset 0 0 16px rgba(255,255,255,.7)}
+#game[data-block="crystal"] .enemy::after{content:"◆"}
+#game[data-block="meteor"] .enemy{border-radius:46% 54% 52% 48%/54% 46% 54% 46%}
+#game[data-block="meteor"] .enemy.pink{background:radial-gradient(circle at 35% 30%,#ffd9a0,#ff7a1a 42%,#8a2b00 75%,#3d1500);border-color:#ffb066;box-shadow:0 0 26px #ff7a1a,inset 0 0 18px rgba(255,220,150,.8)}
+#game[data-block="meteor"] .enemy.cyan{background:radial-gradient(circle at 35% 30%,#ffe9b0,#ffb300 42%,#a85a00 75%,#4a2600);border-color:#ffd94d;box-shadow:0 0 26px #ffb300,inset 0 0 18px rgba(255,240,180,.8)}
+#game[data-block="meteor"] .enemy::after{content:"🔥";font-size:17px}
+#game[data-block="prism"] .enemy{border-radius:12px}
+#game[data-block="prism"] .enemy.pink,#game[data-block="prism"] .enemy.cyan{
+background:conic-gradient(from 20deg,#ff2fd6,#ff8a00,#ffe94d,#2ee66b,#00c8ff,#7b2fff,#ff2fd6);
+border-color:#fff;box-shadow:0 0 28px rgba(255,255,255,.85),0 0 22px #ff2fd6,inset 0 0 14px rgba(255,255,255,.65)}
+#game[data-block="prism"] .enemy::after{content:"✦"}
+/* фони */
+#game[data-bg="sunset"]{background:
+ radial-gradient(ellipse 70% 42% at 50% 78%,rgba(255,190,60,.75),transparent 62%),
+ radial-gradient(ellipse 55% 38% at 85% 8%,rgba(255,90,140,.5),transparent 60%),
+ linear-gradient(#2b1055,#7a1e5e 42%,#e0533a 72%,#ffb347)}
+#game[data-bg="sunset"] #city{opacity:.7;background:
+ linear-gradient(transparent 0 62%,rgba(255,190,60,.55) 62% 63%,transparent 63%),
+ repeating-linear-gradient(90deg,transparent 0 46px,rgba(60,10,60,.55) 46px 48px,transparent 48px 92px,rgba(60,10,60,.55) 92px 94px),
+ linear-gradient(transparent,#3d1145)}
+#game[data-bg="sunset"] #floor{background:
+ repeating-linear-gradient(90deg,rgba(255,210,90,.55) 0 2px,transparent 2px 64px),
+ repeating-linear-gradient(0deg,rgba(255,90,60,.5) 0 2px,transparent 2px 26px),
+ linear-gradient(rgba(90,20,60,.25),rgba(255,140,40,.35))}
+#game[data-bg="aurora"]{background:
+ radial-gradient(ellipse 90% 34% at 30% 6%,rgba(40,255,170,.5),transparent 65%),
+ radial-gradient(ellipse 80% 30% at 75% 16%,rgba(140,80,255,.5),transparent 65%),
+ radial-gradient(ellipse 60% 26% at 55% 2%,rgba(0,220,255,.45),transparent 60%),
+ linear-gradient(#02141f,#06303a 55%,#0a4a4a)}
+#game[data-bg="aurora"] #city{opacity:.65;background:
+ linear-gradient(transparent 0 62%,rgba(80,255,200,.5) 62% 63%,transparent 63%),
+ repeating-linear-gradient(90deg,transparent 0 46px,rgba(20,80,80,.6) 46px 48px,transparent 48px 92px,rgba(20,80,80,.6) 92px 94px),
+ linear-gradient(transparent,#07333d)}
+#game[data-bg="aurora"] #floor{background:
+ repeating-linear-gradient(90deg,rgba(80,255,200,.5) 0 2px,transparent 2px 64px),
+ repeating-linear-gradient(0deg,rgba(140,80,255,.45) 0 2px,transparent 2px 26px),
+ linear-gradient(rgba(0,60,60,.25),rgba(40,255,170,.3))}
+#game[data-bg="galaxy"]{background:
+ radial-gradient(ellipse 55% 38% at 78% 14%,rgba(255,120,220,.55),transparent 62%),
+ radial-gradient(ellipse 65% 42% at 18% 30%,rgba(80,60,255,.6),transparent 65%),
+ radial-gradient(ellipse 80% 40% at 50% 105%,rgba(0,200,255,.5),transparent 62%),
+ linear-gradient(#010008,#120038 55%,#2a0a5e)}
+#game[data-bg="galaxy"] #city{opacity:.5;background:
+ linear-gradient(transparent 0 62%,rgba(200,140,255,.5) 62% 63%,transparent 63%),
+ repeating-linear-gradient(90deg,transparent 0 46px,rgba(120,60,255,.4) 46px 48px,transparent 48px 92px,rgba(0,220,255,.4) 92px 94px),
+ linear-gradient(transparent,#1c0750)}
+#game[data-bg="galaxy"] #floor{background:
+ repeating-linear-gradient(90deg,rgba(200,140,255,.55) 0 2px,transparent 2px 64px),
+ repeating-linear-gradient(0deg,rgba(0,220,255,.45) 0 2px,transparent 2px 26px),
+ linear-gradient(rgba(40,0,90,.25),rgba(160,60,255,.35))}
 </style>
 </head>
 <body>
@@ -77,21 +166,21 @@ font-size:20px;line-height:1;box-shadow:0 0 12px rgba(0,220,255,.35)}
   <div id="player" aria-label="Котик-герой">
     <svg viewBox="0 0 100 100">
       <!-- хвіст-шарф -->
-      <path d="M18 58 Q2 50 6 34 Q20 42 26 52 Z" fill="#19d8f2"/>
+      <path class="hoodie" d="M18 58 Q2 50 6 34 Q20 42 26 52 Z"/>
       <!-- тіло в бірюзовому худі -->
-      <ellipse cx="50" cy="74" rx="27" ry="20" fill="#12b8d8"/>
-      <ellipse cx="50" cy="78" rx="18" ry="13" fill="#0e8fb8"/>
+      <ellipse class="hoodie" cx="50" cy="74" rx="27" ry="20"/>
+      <ellipse class="hoodie-dark" cx="50" cy="78" rx="18" ry="13"/>
       <rect x="38" y="62" width="24" height="7" rx="3.5" fill="#ff2fd6"/>
       <!-- лапки -->
-      <ellipse cx="30" cy="90" rx="10" ry="6" fill="#fff4ea"/>
-      <ellipse cx="70" cy="90" rx="10" ry="6" fill="#fff4ea"/>
+      <ellipse class="fur" cx="30" cy="90" rx="10" ry="6"/>
+      <ellipse class="fur" cx="70" cy="90" rx="10" ry="6"/>
       <!-- вушка -->
-      <path d="M28 34 L24 10 L46 24 Z" fill="#fff4ea"/><path d="M31 29 L29 17 L41 24 Z" fill="#ff7ac8"/>
-      <path d="M72 34 L76 10 L54 24 Z" fill="#fff4ea"/><path d="M69 29 L71 17 L59 24 Z" fill="#ff7ac8"/>
+      <path class="fur" d="M28 34 L24 10 L46 24 Z"/><path d="M31 29 L29 17 L41 24 Z" fill="#ff7ac8"/>
+      <path class="fur" d="M72 34 L76 10 L54 24 Z"/><path d="M69 29 L71 17 L59 24 Z" fill="#ff7ac8"/>
       <!-- голова -->
-      <circle cx="50" cy="44" r="27" fill="#fff7ee"/>
+      <circle class="fur" cx="50" cy="44" r="27"/>
       <!-- очі -->
-      <ellipse cx="40" cy="44" rx="5.5" ry="7.5" fill="#2a1050"/><ellipse cx="60" cy="44" rx="5.5" ry="7.5" fill="#2a1050"/>
+      <ellipse class="eyes" cx="40" cy="44" rx="5.5" ry="7.5"/><ellipse class="eyes" cx="60" cy="44" rx="5.5" ry="7.5"/>
       <circle cx="42" cy="41" r="2" fill="#fff"/><circle cx="62" cy="41" r="2" fill="#fff"/>
       <!-- рум'янець, ніс, рот -->
       <ellipse cx="31" cy="54" rx="6" ry="3.4" fill="#ffb3d9"/><ellipse cx="69" cy="54" rx="6" ry="3.4" fill="#ffb3d9"/>
@@ -100,19 +189,44 @@ font-size:20px;line-height:1;box-shadow:0 0 12px rgba(0,220,255,.35)}
       <!-- рюкзак-сердечко -->
       <rect x="14" y="58" width="17" height="19" rx="5" fill="#241058" stroke="#37e0ff" stroke-width="2"/>
       <path d="M22.5 72 l-4.5-4.6 a2.8 2.8 0 1 1 4.5-3.2 a2.8 2.8 0 1 1 4.5 3.2 z" fill="#ff2fd6"/>
+      <g class="acc acc-ginger" stroke="#d96e00" stroke-width="3.4" stroke-linecap="round">
+        <path d="M42 21 v7 M50 19 v8 M58 21 v7" fill="none"/></g>
+      <g class="acc acc-ninja">
+        <rect x="23" y="27" width="54" height="9" rx="4.5" fill="#c81e3a"/>
+        <path d="M76 30 q14 2 12 14 q-8-6-13-6 z" fill="#c81e3a"/>
+        <circle cx="50" cy="31.5" r="4" fill="#e8ecff"/><path d="M47.5 31.5 h5 M50 29 v5" stroke="#33334a" stroke-width="1.6"/></g>
+      <g class="acc acc-gold">
+        <path d="M34 24 L38 8 L47 19 L50 5 L54 19 L63 8 L67 24 Z" fill="#ffe94d" stroke="#d99a00" stroke-width="2"/>
+        <circle cx="50" cy="17" r="3" fill="#ff2fd6"/></g>
+      <g class="acc acc-cosmic">
+        <path d="M50 18 Q52 4 64 2" stroke="#aef4ff" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M64 -4 l2.2 4.6 4.8.6 -3.6 3.3 1 4.8 -4.4-2.5 -4.4 2.5 1-4.8 -3.6-3.3 4.8-.6 z" fill="#ffe94d"/>
+        <circle cx="36" cy="34" r="1.8" fill="#fff"/><circle cx="64" cy="38" r="1.5" fill="#aef4ff"/>
+        <circle cx="58" cy="26" r="1.4" fill="#fff"/></g>
     </svg>
   </div>
   <div id="startScreen">
     <h1>«УХИЛИСЯ!»</h1>
     <p>Рухай пальцем або мишею вліво та вправо<br>і допоможи котику ухилитися від неонових блоків!</p>
     <button id="startButton">ПОЧАТИ</button>
+    <div id="wardrobe">
+      <h2>🎨 Гардероб</h2>
+      <p class="hint">Нові коти, блоки й фони відкриваються за рекорд 🏆 <span id="wardBest">0</span></p>
+      <div class="ward-row"><div class="ward-label">🐱 Кіт</div><div class="ward-items" id="wardCat"></div></div>
+      <div class="ward-row"><div class="ward-label">🧱 Блоки</div><div class="ward-items" id="wardBlock"></div></div>
+      <div class="ward-row"><div class="ward-label">🌆 Фон</div><div class="ward-items" id="wardBg"></div></div>
+      <p id="wardMsg"></p>
+    </div>
+
     <a class="catalog" href="https://anchak-0990.github.io/anchak-games/">← До каталогу Anchak Games</a>
   </div>
   <div id="gameOver">
     <h1>💀 GAME OVER</h1>
     <p>Твій рахунок: <span id="finalScore">0</span></p>
     <p>Рекорд: <span id="finalBest">0</span></p>
+    <p id="unlockNotice"></p>
     <button id="restartButton">ЩЕ РАЗ</button>
+    <button id="menuButton">🎨 МЕНЮ І ГАРДЕРОБ</button>
     <a class="catalog" href="https://anchak-0990.github.io/anchak-games/">← До каталогу Anchak Games</a>
   </div>
 </div>
@@ -126,6 +240,54 @@ const soundButton=document.getElementById("soundButton");
 const PW=76,EW=46;
 let playerX,score=0,lives=3,speed=3,playing=false,enemies=[],spawnTimer,lastX=null;
 let best=Number(localStorage.getItem("dodgeBest")||0);bestText.textContent=best;
+// --- розблокування за рекорди: кіт, блоки, фон ---
+const WARDROBE={
+ cat:{key:"dodgeSkinCat",box:"wardCat",items:[
+  {id:"classic",icon:"🐱",name:"Класичний",need:0},
+  {id:"ginger",icon:"🐈",name:"Рудий",need:20},
+  {id:"ninja",icon:"🥷",name:"Ніндзя",need:55},
+  {id:"gold",icon:"👑",name:"Золотий",need:105},
+  {id:"cosmic",icon:"🚀",name:"Космічний",need:150}]},
+ block:{key:"dodgeSkinBlock",box:"wardBlock",items:[
+  {id:"neon",icon:"🟪",name:"Неон",need:0},
+  {id:"crystal",icon:"💎",name:"Кристали",need:30},
+  {id:"meteor",icon:"☄️",name:"Метеорити",need:80},
+  {id:"prism",icon:"🌈",name:"Призма",need:135}]},
+ bg:{key:"dodgeSkinBg",box:"wardBg",items:[
+  {id:"neon",icon:"🌃",name:"Неон-місто",need:0},
+  {id:"sunset",icon:"🌇",name:"Захід сонця",need:10},
+  {id:"aurora",icon:"🌌",name:"Аврора",need:45},
+  {id:"galaxy",icon:"🪐",name:"Галактика",need:95}]}};
+const TRAIL_COLORS={neon:["#ff2fd6","#37e0ff"],crystal:["#c44dff","#2ee6b8"],
+ meteor:["#ff7a1a","#ffb300"],prism:["#ffe94d","#2ee66b"]};
+function isUnlocked(item,bestVal){return bestVal>=item.need;}
+function loadSel(kind){const w=WARDROBE[kind];let v=null;
+ try{v=localStorage.getItem(w.key);}catch(e){}
+ const item=w.items.find(i=>i.id===v);
+ return (item&&isUnlocked(item,best))?item.id:w.items[0].id;}
+let selCat=loadSel("cat"),selBlock=loadSel("block"),selBg=loadSel("bg");
+const wardMsg=document.getElementById("wardMsg");
+function applySkins(){player.dataset.cat=selCat;game.dataset.block=selBlock;game.dataset.bg=selBg;}
+function renderWardrobe(){
+ document.getElementById("wardBest").textContent=best;
+ const sel={cat:selCat,block:selBlock,bg:selBg};
+ for(const kind of Object.keys(WARDROBE)){const w=WARDROBE[kind];
+  const box=document.getElementById(w.box);box.innerHTML="";
+  w.items.forEach(item=>{const open=isUnlocked(item,best);
+   const b=document.createElement("button");b.type="button";
+   b.className="ward-item"+(sel[kind]===item.id?" selected":"")+(open?"":" locked");
+   b.innerHTML=(open?item.icon:"🔒")+" "+item.name+
+    (open?(sel[kind]===item.id?'<span class="need">✓ вибрано</span>':'<span class="need">відкрито</span>')
+         :'<span class="need">🏆 '+item.need+" · ще "+(item.need-best)+"</span>");
+   b.setAttribute("aria-label",item.name+(open?"":", закрито, треба рекорд "+item.need));
+   b.addEventListener("click",e=>{e.stopPropagation();
+    if(!isUnlocked(item,best)){wardMsg.textContent="🔒 «"+item.name+"» відкриється за рекорд "+item.need+" — лишилося ще "+(item.need-best)+"!";sfx("click");return;}
+    if(kind==="cat")selCat=item.id;else if(kind==="block")selBlock=item.id;else selBg=item.id;
+    try{localStorage.setItem(w.key,item.id);}catch(err){}
+    applySkins();renderWardrobe();wardMsg.textContent="✓ Вибрано: "+item.name;sfx("click");});
+   box.appendChild(b);});}}
+applySkins();renderWardrobe();
+
 // звук WebAudio: контекст створюється лише після першої взаємодії, помилки звуку гру не ламають
 let soundOn=true;try{soundOn=localStorage.getItem("dodgeSound")!=="0";}catch(e){}
 let audioCtx=null,masterGain=null;
@@ -273,7 +435,8 @@ function createEnemy(){if(!playing)return;
  const x=Math.random()*(window.innerWidth-EW);
  enemy.style.left=x+"px";enemy.style.top="-56px";game.appendChild(enemy);
  const trail=document.createElement("div");trail.className="trail";
- trail.style.background=pink?"linear-gradient(rgba(255,0,200,.0),#ff2fd6)":"linear-gradient(rgba(0,220,255,0),#37e0ff)";
+ const tc=TRAIL_COLORS[selBlock]||TRAIL_COLORS.neon;
+ trail.style.background="linear-gradient(rgba(0,0,0,0),"+(pink?tc[0]:tc[1])+")";
  trail.style.left=(x+EW/2-5)+"px";game.appendChild(trail);
  const obj={element:enemy,trail:trail,x:x,y:-56,hit:false,thudded:false,voice:null};
  enemies.push(obj);startFallSound(obj);}
@@ -312,12 +475,21 @@ function startGame(){enemies.forEach(e=>{stopFallSound(e);e.element.remove();e.t
  spawnTimer=setInterval(()=>{createEnemy();if(score>20)createEnemy();if(score>50)createEnemy();},850);
  sfx("start");requestAnimationFrame(gameLoop);}
 function endGame(){playing=false;clearInterval(spawnTimer);stopAllFallSounds();
- const isRecord=score>best;
+ const isRecord=score>best;const oldBest=best;
  if(isRecord){best=score;localStorage.setItem("dodgeBest",best);}
+ const fresh=[];
+ for(const kind of Object.keys(WARDROBE))WARDROBE[kind].items.forEach(item=>{
+  if(item.need>oldBest&&item.need<=best)fresh.push(item.icon+" "+item.name);});
+ document.getElementById("unlockNotice").textContent=
+  fresh.length?"🎉 Нове в гардеробі: "+fresh.join(", ")+"!":"";
+ renderWardrobe();
  bestText.textContent=best;finalScore.textContent=score;finalBest.textContent=best;
  gameOverScreen.style.display="flex";sfx(isRecord?"record":"gameover");}
 startButton.addEventListener("click",startGame);
 restartButton.addEventListener("click",startGame);
+document.getElementById("menuButton").addEventListener("click",()=>{
+ gameOverScreen.style.display="none";startScreen.style.display="flex";
+ renderWardrobe();sfx("click");});
 window.addEventListener("resize",resetPlayer);
 document.addEventListener("visibilitychange",()=>{
  if(document.hidden)stopAllFallSounds();
