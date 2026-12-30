@@ -128,7 +128,7 @@ let playerX,score=0,lives=3,speed=3,playing=false,enemies=[],spawnTimer,lastX=nu
 let best=Number(localStorage.getItem("dodgeBest")||0);bestText.textContent=best;
 // звук WebAudio: контекст створюється лише після першої взаємодії, помилки звуку гру не ламають
 let soundOn=true;try{soundOn=localStorage.getItem("dodgeSound")!=="0";}catch(e){}
-let audioCtx=null,masterGain=null,noiseBuffer=null;
+let audioCtx=null,masterGain=null;
 function updateSoundButton(){soundButton.textContent=soundOn?"🔊":"🔇";
  soundButton.setAttribute("aria-label",soundOn?"Вимкнути звук":"Увімкнути звук");}
 updateSoundButton();
@@ -140,10 +140,7 @@ function ensureAudio(){if(!soundOn)return null;
     comp.threshold.value=-18;comp.knee.value=18;comp.ratio.value=12;
     comp.attack.value=0.003;comp.release.value=0.18;
     masterGain.connect(comp);comp.connect(audioCtx.destination);}
-   else masterGain.connect(audioCtx.destination);
-   const len=audioCtx.sampleRate;noiseBuffer=audioCtx.createBuffer(1,len,audioCtx.sampleRate);
-   const data=noiseBuffer.getChannelData(0);
-   for(let i=0;i<len;i++)data[i]=Math.random()*2-1;}
+   else masterGain.connect(audioCtx.destination);}
   if(audioCtx.state==="suspended"){const p=audioCtx.resume();if(p&&p.catch)p.catch(()=>{});}
   return audioCtx;}catch(e){return null;}}
 // Розблокування звуку на ноутбуці й телефоні: перша взаємодія мишею, клавішею чи пальцем
@@ -177,21 +174,20 @@ function sfx(name){try{
 }catch(e){}}
 
 // --- звук падаючих блоків ---
-// Кожен блок має власний голос від появи до землі: один і той самий шумовий
-// свист, що знижується по частоті, як предмет падає повз вухо. Гучність і
-// панорама рахуються від положення блока відносно кота, тож близький блок
-// чути сильно й з того боку, де він падає, а дуже близький ще й легенько свистить.
+// Кожен блок має власний голос від появи до землі: один і той самий чистий
+// свист без шумового шару, що знижується по частоті, як предмет падає повз
+// вухо. Гучність і панорама рахуються від положення блока відносно кота,
+// тож близький блок чути сильніше й з того боку, де він падає.
 function clamp01(v){return Math.max(0,Math.min(1,v));}
 function fallSoundParams(dx,progress,width){
  const adx=Math.abs(dx),p=clamp01(progress);
  const maxDist=Math.max(280,(width||window.innerWidth)*0.6);
  const closeness=clamp01(1-adx/maxDist);
- const gain=(0.025+0.15*closeness*closeness)*(0.5+0.5*p);
+ // свист чутно для кожного блока; він наростає і від близькості до кота,
+ // і в міру падіння до його рівня, але лишається легким, а не різким
+ const gain=(0.012+0.06*closeness*closeness)*(0.45+0.55*p);
  const pan=Math.max(-0.9,Math.min(0.9,dx/260));
- const whistleNear=clamp01(1-adx/160);
- const whistle=0.04*whistleNear*whistleNear*(0.35+0.65*p);
- return {gain:gain,pan:pan,whistle:whistle,closeness:closeness,
-  freq:1500-950*p,whistleFreq:1900-1150*p};}
+ return {gain:gain,pan:pan,closeness:closeness,freq:1900-1150*p};}
 function enemyFallProgress(enemy){
  const startY=-56,catY=window.innerHeight-64;
  return clamp01(((enemy.y+EW/2)-startY)/Math.max(1,catY-startY));}
@@ -205,41 +201,33 @@ function updateFallSound(enemy){
  const scale=1/Math.sqrt(1+Math.max(0,activeFallVoices()-3)*0.35);
  const t=v.ctx.currentTime;
  try{
-  v.gain.gain.setTargetAtTime(par.gain*scale,t,0.03);
-  v.filter.frequency.setTargetAtTime(par.freq,t,0.03);
-  v.whistleGain.gain.setTargetAtTime(par.whistle*scale,t,0.03);
-  v.whistleOsc.frequency.setTargetAtTime(par.whistleFreq,t,0.03);
+  v.whistleGain.gain.setTargetAtTime(par.gain*scale,t,0.03);
+  v.whistleOsc.frequency.setTargetAtTime(par.freq,t,0.03);
   if(v.panner.pan)v.panner.pan.setTargetAtTime(par.pan,t,0.03);
  }catch(e){}
  enemy.lastFallParams=par;}
 function startFallSound(enemy){
  if(!soundOn||enemy.voice||enemy.hit||enemy.thudded||document.hidden)return;
- const ctx=ensureAudio();if(!ctx||!noiseBuffer)return;
+ const ctx=ensureAudio();if(!ctx)return;
  if(ctx.state==="suspended"){try{const p=ctx.resume();
    if(p&&p.then){p.then(()=>{if(playing&&soundOn&&enemies.includes(enemy))startFallSound(enemy);}).catch(()=>{});return;}
   }catch(e){return;}}
  try{
-  const src=ctx.createBufferSource();src.buffer=noiseBuffer;src.loop=true;
-  const filter=ctx.createBiquadFilter();filter.type="bandpass";filter.Q.value=1.1;
-  const gain=ctx.createGain();gain.gain.value=0;
   const whistleOsc=ctx.createOscillator();whistleOsc.type="sine";
   const whistleGain=ctx.createGain();whistleGain.gain.value=0;
   const panner=ctx.createStereoPanner?ctx.createStereoPanner():ctx.createGain();
-  src.connect(filter);filter.connect(gain);gain.connect(panner);
   whistleOsc.connect(whistleGain);whistleGain.connect(panner);
   panner.connect(masterGain||ctx.destination);
-  enemy.voice={ctx:ctx,src:src,filter:filter,gain:gain,
-   whistleOsc:whistleOsc,whistleGain:whistleGain,panner:panner};
+  enemy.voice={ctx:ctx,whistleOsc:whistleOsc,whistleGain:whistleGain,panner:panner};
   updateFallSound(enemy);
-  src.start();whistleOsc.start();
+  whistleOsc.start();
  }catch(e){enemy.voice=null;}}
 function stopFallSound(enemy){
  const v=enemy.voice;if(!v)return;enemy.voice=null;
  try{const t=v.ctx.currentTime;
-  v.gain.gain.cancelScheduledValues(t);v.gain.gain.setTargetAtTime(0,t,0.015);
   v.whistleGain.gain.cancelScheduledValues(t);v.whistleGain.gain.setTargetAtTime(0,t,0.015);
-  v.src.stop(t+0.08);v.whistleOsc.stop(t+0.08);
-  setTimeout(()=>{try{v.src.disconnect();v.whistleOsc.disconnect();v.panner.disconnect();}catch(e){}},140);
+  v.whistleOsc.stop(t+0.08);
+  setTimeout(()=>{try{v.whistleOsc.disconnect();v.panner.disconnect();}catch(e){}},140);
  }catch(e){}}
 function stopAllFallSounds(){enemies.forEach(stopFallSound);}
 function groundThud(enemy){
@@ -247,7 +235,7 @@ function groundThud(enemy){
  try{
   const dx=(enemy.x+EW/2)-(playerX+PW/2);
   const par=fallSoundParams(dx,1,window.innerWidth);
-  const vol=0.035+0.16*par.closeness*par.closeness;
+  const vol=0.02+0.07*par.closeness*par.closeness;
   const t=ctx.currentTime;
   const panner=ctx.createStereoPanner?ctx.createStereoPanner():ctx.createGain();
   if(panner.pan)panner.pan.value=par.pan;
@@ -257,11 +245,6 @@ function groundThud(enemy){
   osc.frequency.exponentialRampToValueAtTime(42,t+0.16);
   og.gain.setValueAtTime(vol,t);og.gain.exponentialRampToValueAtTime(0.001,t+0.18);
   osc.connect(og);og.connect(panner);osc.start(t);osc.stop(t+0.2);
-  if(noiseBuffer){const src=ctx.createBufferSource();src.buffer=noiseBuffer;
-   const f=ctx.createBiquadFilter();f.type="lowpass";f.frequency.value=320;
-   const ng=ctx.createGain();ng.gain.setValueAtTime(vol*0.7,t);
-   ng.gain.exponentialRampToValueAtTime(0.001,t+0.1);
-   src.connect(f);f.connect(ng);ng.connect(panner);src.start(t);src.stop(t+0.12);}
  }catch(e){}}
 soundButton.addEventListener("pointerdown",e=>e.stopPropagation());
 soundButton.addEventListener("click",()=>{soundOn=!soundOn;
