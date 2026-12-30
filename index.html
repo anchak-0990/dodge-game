@@ -453,21 +453,22 @@ function sfx(name){try{
 }catch(e){}}
 
 // --- звук падаючих блоків ---
-// Кожен блок має власний голос від появи до землі: один і той самий чистий
-// свист без шумового шару, що знижується по частоті, як предмет падає повз
-// вухо. Гучність і панорама рахуються від положення блока відносно кота,
-// тож близький блок чути сильніше й з того боку, де він падає.
+// Легенький свист чутно лише коли блок падає зовсім близько біля вуха кота:
+// і по горизонталі (центри не далі 110 px), і по вертикалі (останні 28%
+// падіння до рівня кота). Далекі й середні блоки — повна тиша, gain рівно 0.
+// Свист тихий і м'який (максимум 0.030), стерео — з того боку, де блок.
 function clamp01(v){return Math.max(0,Math.min(1,v));}
+const EAR_ZONE_X=110,EAR_ZONE_START=0.72;
 function fallSoundParams(dx,progress,width){
  const adx=Math.abs(dx),p=clamp01(progress);
- const maxDist=Math.max(280,(width||window.innerWidth)*0.6);
- const closeness=clamp01(1-adx/maxDist);
- // легенький свист чутно для кожного блока, але він тихий, як перший
- // варіант біля вуха: максимум 0.030 замість колишніх 0.072. Вужчий і
- // нижчий діапазон частот та плавна атака прибирають «нявкання»
- const gain=(0.004+0.026*closeness*closeness)*(0.35+0.65*p);
- const pan=Math.max(-0.9,Math.min(0.9,dx/260));
- return {gain:gain,pan:pan,closeness:closeness,freq:1280-260*p};}
+ const pan=Math.max(-0.9,Math.min(0.9,dx/140));
+ if(adx>EAR_ZONE_X||p<EAR_ZONE_START)
+  return {gain:0,pan:pan,closeness:0,freq:1220-260*p};
+ const closeness=clamp01(1-adx/EAR_ZONE_X);
+ const near=clamp01((p-EAR_ZONE_START)/(1-EAR_ZONE_START));
+ // наростає лише в останній близькості, плавно з нуля на межі зони
+ const gain=0.030*closeness*closeness*near*near;
+ return {gain:gain,pan:pan,closeness:closeness,freq:1220-260*p};}
 function enemyFallProgress(enemy){
  const startY=-56,catY=window.innerHeight-64;
  return clamp01(((enemy.y+EW/2)-startY)/Math.max(1,catY-startY));}
@@ -476,8 +477,8 @@ function updateFallSound(enemy){
  const v=enemy.voice;if(!v)return;
  const dx=(enemy.x+EW/2)-(playerX+PW/2);
  const par=fallSoundParams(dx,enemyFallProgress(enemy),window.innerWidth);
- // що більше блоків одночасно, то тихіший кожен голос, але відносна
- // гучність за близькістю зберігається і жодне падіння не губиться
+ // що більше блоків одночасно біля вуха, то тихіший кожен голос,
+ // щоб кілька близьких свистів не складалися в гучний хор
  const scale=1/Math.sqrt(1+Math.max(0,activeFallVoices()-3)*0.35);
  const t=v.ctx.currentTime;
  try{
@@ -514,8 +515,10 @@ function groundThud(enemy){
  if(!soundOn)return;const ctx=ensureAudio();if(!ctx||ctx.state==="suspended")return;
  try{
   const dx=(enemy.x+EW/2)-(playerX+PW/2);
+  // удар об землю теж лише близький, щоб далекі блоки не шуміли
+  if(Math.abs(dx)>150)return;
   const par=fallSoundParams(dx,1,window.innerWidth);
-  const vol=0.02+0.07*par.closeness*par.closeness;
+  const vol=0.012+0.045*par.closeness*par.closeness;
   const t=ctx.currentTime;
   const panner=ctx.createStereoPanner?ctx.createStereoPanner():ctx.createGain();
   if(panner.pan)panner.pan.value=par.pan;
