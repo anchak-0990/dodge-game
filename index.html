@@ -128,12 +128,22 @@ let playerX,score=0,lives=3,speed=3,playing=false,enemies=[],spawnTimer,lastX=nu
 let best=Number(localStorage.getItem("dodgeBest")||0);bestText.textContent=best;
 // звук WebAudio: контекст створюється лише після першої взаємодії, помилки звуку гру не ламають
 let soundOn=true;try{soundOn=localStorage.getItem("dodgeSound")!=="0";}catch(e){}
-let audioCtx=null;
+let audioCtx=null,masterGain=null,noiseBuffer=null;
 function updateSoundButton(){soundButton.textContent=soundOn?"🔊":"🔇";
  soundButton.setAttribute("aria-label",soundOn?"Вимкнути звук":"Увімкнути звук");}
 updateSoundButton();
 function ensureAudio(){if(!soundOn)return null;
  try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;audioCtx=new AC();}
+  if(!masterGain){ // спільний мікшер: компресор не дає багатьом блокам перетворитися на кашу й кліпінг
+   masterGain=audioCtx.createGain();masterGain.gain.value=0.9;
+   if(audioCtx.createDynamicsCompressor){const comp=audioCtx.createDynamicsCompressor();
+    comp.threshold.value=-18;comp.knee.value=18;comp.ratio.value=12;
+    comp.attack.value=0.003;comp.release.value=0.18;
+    masterGain.connect(comp);comp.connect(audioCtx.destination);}
+   else masterGain.connect(audioCtx.destination);
+   const len=audioCtx.sampleRate;noiseBuffer=audioCtx.createBuffer(1,len,audioCtx.sampleRate);
+   const data=noiseBuffer.getChannelData(0);
+   for(let i=0;i<len;i++)data[i]=Math.random()*2-1;}
   if(audioCtx.state==="suspended"){const p=audioCtx.resume();if(p&&p.catch)p.catch(()=>{});}
   return audioCtx;}catch(e){return null;}}
 // Розблокування звуку на ноутбуці й телефоні: перша взаємодія мишею, клавішею чи пальцем
@@ -146,7 +156,7 @@ function scheduleTone(ctx,freq,dur,type,vol,delay,slideTo){
   osc.type=type||"sine";osc.frequency.setValueAtTime(freq,t);
   if(slideTo)osc.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
   gain.gain.setValueAtTime(vol||0.18,t);gain.gain.exponentialRampToValueAtTime(0.001,t+dur);
-  osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+dur+0.02);}catch(e){}}
+  osc.connect(gain);gain.connect(masterGain||ctx.destination);osc.start(t);osc.stop(t+dur+0.02);}catch(e){}}
 function tone(freq,dur,type,vol,delay,slideTo){const ctx=ensureAudio();if(!ctx)return;
  // Якщо контекст ще suspended (типово для першого кліку мишею на ноутбуці),
  // плануємо звук лише після resume(), інакше він губиться у замороженому currentTime.
@@ -165,10 +175,100 @@ function sfx(name){try{
  else if(name==="record"){tone(523,0.14,"triangle",0.22,0.3);tone(659,0.14,"triangle",0.22,0.43);
   tone(784,0.14,"triangle",0.22,0.56);tone(1047,0.34,"triangle",0.24,0.69);}
 }catch(e){}}
+
+// --- звук падаючих блоків ---
+// Кожен блок має власний голос від появи до землі: один і той самий шумовий
+// свист, що знижується по частоті, як предмет падає повз вухо. Гучність і
+// панорама рахуються від положення блока відносно кота, тож близький блок
+// чути сильно й з того боку, де він падає, а дуже близький ще й легенько свистить.
+function clamp01(v){return Math.max(0,Math.min(1,v));}
+function fallSoundParams(dx,progress,width){
+ const adx=Math.abs(dx),p=clamp01(progress);
+ const maxDist=Math.max(280,(width||window.innerWidth)*0.6);
+ const closeness=clamp01(1-adx/maxDist);
+ const gain=(0.025+0.15*closeness*closeness)*(0.5+0.5*p);
+ const pan=Math.max(-0.9,Math.min(0.9,dx/260));
+ const whistleNear=clamp01(1-adx/160);
+ const whistle=0.04*whistleNear*whistleNear*(0.35+0.65*p);
+ return {gain:gain,pan:pan,whistle:whistle,closeness:closeness,
+  freq:1500-950*p,whistleFreq:1900-1150*p};}
+function enemyFallProgress(enemy){
+ const startY=-56,catY=window.innerHeight-64;
+ return clamp01(((enemy.y+EW/2)-startY)/Math.max(1,catY-startY));}
+function activeFallVoices(){return enemies.reduce((n,e)=>n+(e.voice?1:0),0);}
+function updateFallSound(enemy){
+ const v=enemy.voice;if(!v)return;
+ const dx=(enemy.x+EW/2)-(playerX+PW/2);
+ const par=fallSoundParams(dx,enemyFallProgress(enemy),window.innerWidth);
+ // що більше блоків одночасно, то тихіший кожен голос, але відносна
+ // гучність за близькістю зберігається і жодне падіння не губиться
+ const scale=1/Math.sqrt(1+Math.max(0,activeFallVoices()-3)*0.35);
+ const t=v.ctx.currentTime;
+ try{
+  v.gain.gain.setTargetAtTime(par.gain*scale,t,0.03);
+  v.filter.frequency.setTargetAtTime(par.freq,t,0.03);
+  v.whistleGain.gain.setTargetAtTime(par.whistle*scale,t,0.03);
+  v.whistleOsc.frequency.setTargetAtTime(par.whistleFreq,t,0.03);
+  if(v.panner.pan)v.panner.pan.setTargetAtTime(par.pan,t,0.03);
+ }catch(e){}
+ enemy.lastFallParams=par;}
+function startFallSound(enemy){
+ if(!soundOn||enemy.voice||enemy.hit||enemy.thudded||document.hidden)return;
+ const ctx=ensureAudio();if(!ctx||!noiseBuffer)return;
+ if(ctx.state==="suspended"){try{const p=ctx.resume();
+   if(p&&p.then){p.then(()=>{if(playing&&soundOn&&enemies.includes(enemy))startFallSound(enemy);}).catch(()=>{});return;}
+  }catch(e){return;}}
+ try{
+  const src=ctx.createBufferSource();src.buffer=noiseBuffer;src.loop=true;
+  const filter=ctx.createBiquadFilter();filter.type="bandpass";filter.Q.value=1.1;
+  const gain=ctx.createGain();gain.gain.value=0;
+  const whistleOsc=ctx.createOscillator();whistleOsc.type="sine";
+  const whistleGain=ctx.createGain();whistleGain.gain.value=0;
+  const panner=ctx.createStereoPanner?ctx.createStereoPanner():ctx.createGain();
+  src.connect(filter);filter.connect(gain);gain.connect(panner);
+  whistleOsc.connect(whistleGain);whistleGain.connect(panner);
+  panner.connect(masterGain||ctx.destination);
+  enemy.voice={ctx:ctx,src:src,filter:filter,gain:gain,
+   whistleOsc:whistleOsc,whistleGain:whistleGain,panner:panner};
+  updateFallSound(enemy);
+  src.start();whistleOsc.start();
+ }catch(e){enemy.voice=null;}}
+function stopFallSound(enemy){
+ const v=enemy.voice;if(!v)return;enemy.voice=null;
+ try{const t=v.ctx.currentTime;
+  v.gain.gain.cancelScheduledValues(t);v.gain.gain.setTargetAtTime(0,t,0.015);
+  v.whistleGain.gain.cancelScheduledValues(t);v.whistleGain.gain.setTargetAtTime(0,t,0.015);
+  v.src.stop(t+0.08);v.whistleOsc.stop(t+0.08);
+  setTimeout(()=>{try{v.src.disconnect();v.whistleOsc.disconnect();v.panner.disconnect();}catch(e){}},140);
+ }catch(e){}}
+function stopAllFallSounds(){enemies.forEach(stopFallSound);}
+function groundThud(enemy){
+ if(!soundOn)return;const ctx=ensureAudio();if(!ctx||ctx.state==="suspended")return;
+ try{
+  const dx=(enemy.x+EW/2)-(playerX+PW/2);
+  const par=fallSoundParams(dx,1,window.innerWidth);
+  const vol=0.035+0.16*par.closeness*par.closeness;
+  const t=ctx.currentTime;
+  const panner=ctx.createStereoPanner?ctx.createStereoPanner():ctx.createGain();
+  if(panner.pan)panner.pan.value=par.pan;
+  panner.connect(masterGain||ctx.destination);
+  const osc=ctx.createOscillator(),og=ctx.createGain();
+  osc.type="sine";osc.frequency.setValueAtTime(95,t);
+  osc.frequency.exponentialRampToValueAtTime(42,t+0.16);
+  og.gain.setValueAtTime(vol,t);og.gain.exponentialRampToValueAtTime(0.001,t+0.18);
+  osc.connect(og);og.connect(panner);osc.start(t);osc.stop(t+0.2);
+  if(noiseBuffer){const src=ctx.createBufferSource();src.buffer=noiseBuffer;
+   const f=ctx.createBiquadFilter();f.type="lowpass";f.frequency.value=320;
+   const ng=ctx.createGain();ng.gain.setValueAtTime(vol*0.7,t);
+   ng.gain.exponentialRampToValueAtTime(0.001,t+0.1);
+   src.connect(f);f.connect(ng);ng.connect(panner);src.start(t);src.stop(t+0.12);}
+ }catch(e){}}
 soundButton.addEventListener("pointerdown",e=>e.stopPropagation());
 soundButton.addEventListener("click",()=>{soundOn=!soundOn;
  try{localStorage.setItem("dodgeSound",soundOn?"1":"0");}catch(e){}
- updateSoundButton();if(soundOn)sfx("click");});
+ updateSoundButton();
+ if(soundOn){sfx("click");if(playing)enemies.forEach(startFallSound);}
+ else stopAllFallSounds();});
 document.querySelectorAll(".catalog").forEach(a=>a.addEventListener("click",()=>sfx("click")));
 // зорі на фоні
 for(let i=0;i<70;i++){const s=document.createElement("div");s.className="star";
@@ -192,7 +292,8 @@ function createEnemy(){if(!playing)return;
  const trail=document.createElement("div");trail.className="trail";
  trail.style.background=pink?"linear-gradient(rgba(255,0,200,.0),#ff2fd6)":"linear-gradient(rgba(0,220,255,0),#37e0ff)";
  trail.style.left=(x+EW/2-5)+"px";game.appendChild(trail);
- enemies.push({element:enemy,trail:trail,x:x,y:-56,hit:false});}
+ const obj={element:enemy,trail:trail,x:x,y:-56,hit:false,thudded:false,voice:null};
+ enemies.push(obj);startFallSound(obj);}
 function collision(a,b){return!(a.right<b.left||a.left>b.right||a.bottom<b.top||a.top>b.bottom);}
 function burst(x,y){for(let i=0;i<10;i++){const s=document.createElement("div");s.className="shard";
  s.textContent=i%2?"◆":"✦";s.style.color=i%2?"#ff2fd6":"#37e0ff";
@@ -207,22 +308,27 @@ function gameLoop(){if(!playing)return;
  for(let i=enemies.length-1;i>=0;i--){const enemy=enemies[i];
   enemy.y+=speed;enemy.element.style.top=enemy.y+"px";
   enemy.trail.style.top=(enemy.y-32)+"px";
+  updateFallSound(enemy);
   const r=enemy.element.getBoundingClientRect();
-  if(!enemy.hit&&collision(hitBox,r)){enemy.hit=true;lives--;livesText.textContent=lives;sfx("hit");
+  if(!enemy.hit&&collision(hitBox,r)){enemy.hit=true;stopFallSound(enemy);
+   lives--;livesText.textContent=lives;sfx("hit");
    burst(r.left+r.width/2,r.top+r.height/2);
    enemy.element.remove();enemy.trail.remove();enemies.splice(i,1);
    if(lives<=0){endGame();return;}continue;}
-  if(enemy.y>window.innerHeight){enemy.element.remove();enemy.trail.remove();enemies.splice(i,1);
+  if(!enemy.thudded&&enemy.y+EW>=window.innerHeight-6){enemy.thudded=true;
+   groundThud(enemy);stopFallSound(enemy);}
+  if(enemy.y>window.innerHeight){stopFallSound(enemy);
+   enemy.element.remove();enemy.trail.remove();enemies.splice(i,1);
    score++;scoreText.textContent=score;
    if(score%10===0){speed+=0.6;sfx("milestone");}else if(score%5===0)sfx("point");}}
  requestAnimationFrame(gameLoop);}
-function startGame(){enemies.forEach(e=>{e.element.remove();e.trail.remove();});enemies=[];
+function startGame(){enemies.forEach(e=>{stopFallSound(e);e.element.remove();e.trail.remove();});enemies=[];
  score=0;lives=3;speed=3;scoreText.textContent=score;livesText.textContent=lives;resetPlayer();
  startScreen.style.display="none";gameOverScreen.style.display="none";playing=true;
  clearInterval(spawnTimer);
  spawnTimer=setInterval(()=>{createEnemy();if(score>20)createEnemy();if(score>50)createEnemy();},850);
  sfx("start");requestAnimationFrame(gameLoop);}
-function endGame(){playing=false;clearInterval(spawnTimer);
+function endGame(){playing=false;clearInterval(spawnTimer);stopAllFallSounds();
  const isRecord=score>best;
  if(isRecord){best=score;localStorage.setItem("dodgeBest",best);}
  bestText.textContent=best;finalScore.textContent=score;finalBest.textContent=best;
@@ -230,6 +336,9 @@ function endGame(){playing=false;clearInterval(spawnTimer);
 startButton.addEventListener("click",startGame);
 restartButton.addEventListener("click",startGame);
 window.addEventListener("resize",resetPlayer);
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden)stopAllFallSounds();
+ else if(playing&&soundOn)enemies.forEach(startFallSound);});
 resetPlayer();
 </script>
 </body>
